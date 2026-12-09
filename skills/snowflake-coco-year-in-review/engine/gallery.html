@@ -1,0 +1,89 @@
+<!doctype html>
+<!--
+  Copyright 2026 Snowflake Inc.
+  SPDX-License-Identifier: Apache-2.0
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+<html lang="en">
+<head><meta charset="utf-8"><title>CoCo creative animations</title>
+<link rel="stylesheet" href="base.css">
+<style>
+  html, body { margin: 0; background: #0B1A2E; color: #fff; font-family: Lato, sans-serif; overflow: auto; height: auto; }
+  header { padding: 24px 32px; display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+  header h1 { font-size: 24px; margin: 0 16px 0 0; }
+  button { font: inherit; padding: 6px 14px; border-radius: 8px; border: 1px solid #29B5E8; background: transparent; color: #fff; cursor: pointer; }
+  button.on { background: #29B5E8; color: #000; }
+  #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(560px, 1fr)); gap: 24px; padding: 0 32px 48px; }
+  .tile { background: rgba(255,255,255,.05); border-radius: 12px; padding: 14px; }
+  .tile h2 { font-size: 18px; margin: 0 0 4px; } .tile p { margin: 2px 0; font-size: 13px; color: rgba(255,255,255,.7); }
+  .tag { font-family: 'Fira Mono', monospace; font-size: 12px; padding: 1px 6px; border-radius: 4px; background: #11567F; margin-right: 6px; }
+  .view { position: relative; overflow: hidden; border-radius: 8px; margin-top: 10px; }
+  .abox { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+  body.solo { overflow: hidden; } body.solo header { display: none; } body.solo #grid { display: block; padding: 0; }
+  body.solo .tile { padding: 0; background: none; } body.solo .tile h2, body.solo .tile p { display: none; } body.solo .view { margin: 0; border-radius: 0; }
+</style></head>
+<body>
+<header><h1>CoCo creative animations</h1>
+  <span>Ground:</span><button data-g="dark" class="on">Night</button><button data-g="blue">Snowflake blue</button>
+  <span id="count"></span></header>
+<div id="grid"></div>
+<script src="penguin/poses.js"></script>
+<script src="penguin/sprite.js"></script>
+<script src="penguin/props.js"></script>
+<script src="penguin/actions.js"></script>
+<script src="penguin/motion.js"></script>
+<script src="anims.js"></script>
+<script src="anims/studio-a.js"></script>
+<script src="anims/studio-b.js"></script>
+<script src="anims/archive-a.js"></script>
+<script src="anims/archive-b.js"></script>
+<script>
+/* Dev gallery. ?id=<id>&t=<seconds>&ground=dark|blue renders one animation at native size, frozen at t
+ * (tools/anim_preview.py uses this). Without ?id it shows every animation, scaled to fit, playing. */
+(function () {
+  const q = new URLSearchParams(location.search), solo = q.get('id');
+  const GROUND = { dark: 'radial-gradient(120% 80% at 50% 30%, #0B2A47, #071426)', blue: '#29B5E8' };
+  let ground = q.get('ground') || 'dark';
+  const grid = document.getElementById('grid'), tiles = [];
+  const defs = solo ? COCO_ANIMS.list.filter(d => d.id === solo) : COCO_ANIMS.list;
+  if (solo) document.body.classList.add('solo');
+  document.getElementById('count').textContent = `${COCO_ANIMS.list.length} animations`;
+  for (const d of defs) {
+    const tile = document.createElement('div'); tile.className = 'tile';
+    tile.innerHTML = `<h2>${d.title}</h2><p><span class="tag">${d.id}</span><span class="tag">${d.by}</span>${d.dur}s ${d.loop ? 'loop' : 'once'} · ${d.w}x${d.h}</p><p>When: ${d.when}</p><p>From: ${d.source}</p>`;
+    const view = document.createElement('div'); view.className = 'view';
+    const box = document.createElement('div'); box.className = "abox"; box.style.width = d.w + 'px'; box.style.height = d.h + 'px';
+    view.appendChild(box); tile.appendChild(view); grid.appendChild(tile);
+    let update = null;
+    try { update = d.mount(box, { zoom: d.zoom || 3 }); } catch (e) { box.textContent = 'mount failed: ' + e.message; console.error(d.id, e); }
+    tiles.push({ d, view, box, update });
+  }
+  const fit = () => tiles.forEach(({ d, view, box }) => {
+    const k = solo ? 1 : Math.min(1, (view.parentNode.clientWidth - 28) / d.w);
+    box.style.transform = k === 1 ? '' : `scale(${k})`; view.style.width = d.w * k + 'px'; view.style.height = d.h * k + 'px';
+    view.style.background = GROUND[ground];
+  });
+  document.querySelectorAll('[data-g]').forEach(b => b.onclick = () => {
+    ground = b.dataset.g; document.querySelectorAll('[data-g]').forEach(x => x.classList.toggle('on', x === b)); fit();
+  });
+  addEventListener('resize', fit); fit();
+  const draw = t => tiles.forEach(x => { if (x.update) try { x.update(t); } catch (e) { console.error(x.d.id, e); x.update = null; } });
+  window.renderAnimAt = draw;
+  if (q.has('t')) { draw(+q.get('t')); window.__ready = true; return; }
+  const t0 = performance.now(); const loop = () => { draw((performance.now() - t0) / 1000); requestAnimationFrame(loop); }; loop();
+  window.__ready = true;
+})();
+</script>
+</body>
+</html>
